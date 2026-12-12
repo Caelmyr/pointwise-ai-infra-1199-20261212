@@ -1,5 +1,5 @@
 """Persistent release objects."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 
 
@@ -18,6 +18,11 @@ class ReleaseCertificate:
     evidence_digest: str
     status: str
     issued_at: str
+    strategy: str = ""
+    # lane_id -> ((pair_id, difference_text, revision), ...) captured at issue
+    lane_evidence: dict[str, tuple[tuple[str, str, int], ...]] = field(
+        default_factory=dict
+    )
 
     def payload(self) -> dict:
         return {
@@ -30,6 +35,14 @@ class ReleaseCertificate:
             "evidence_digest": self.evidence_digest,
             "status": self.status,
             "issued_at": self.issued_at,
+            "strategy": self.strategy,
+            "lane_evidence": {
+                lane_id: [
+                    {"pair_id": pair_id, "difference": difference, "revision": revision}
+                    for pair_id, difference, revision in rows
+                ]
+                for lane_id, rows in self.lane_evidence.items()
+            },
         }
 
 
@@ -61,4 +74,15 @@ def encode_lanes(lanes: tuple[str, ...]) -> str:
 
 def encode_biases(biases: dict[str, str]) -> str:
     return json.dumps(biases, sort_keys=True, separators=(",", ":"))
+
+
+def encode_lane_evidence(lane_evidence) -> str:
+    return json.dumps(
+        {
+            lane_id: [list(row) for row in rows]
+            for lane_id, rows in sorted(lane_evidence.items())
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
 

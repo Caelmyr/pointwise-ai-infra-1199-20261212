@@ -8,6 +8,7 @@ from .contracts import (
     LedgerConflict,
     ReleaseCertificate,
     encode_biases,
+    encode_lane_evidence,
     encode_lanes,
 )
 
@@ -27,6 +28,10 @@ class ReleaseLedger:
     def _schema(self):
         self.connection.executescript(
             """
+            CREATE TABLE IF NOT EXISTS ledger_settings (
+                name TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS paired_readings (
                 pair_id TEXT PRIMARY KEY,
                 lane_id TEXT NOT NULL,
@@ -70,10 +75,43 @@ class ReleaseLedger:
             );
             """
         )
+        self._migrate()
         self.connection.commit()
+
+    def _columns(self, table: str) -> set[str]:
+        return {
+            row["name"] for row in self.connection.execute(f"PRAGMA table_info({table})")
+        }
+
+    def _migrate(self):
+        columns = self._columns("release_certificates")
+        if "strategy" not in columns:
+            self.connection.execute(
+                "ALTER TABLE release_certificates ADD COLUMN strategy TEXT NOT NULL DEFAULT ''"
+            )
+        if "lane_evidence_json" not in columns:
+            self.connection.execute(
+                "ALTER TABLE release_certificates ADD COLUMN lane_evidence_json TEXT NOT NULL DEFAULT '{}'"
+            )
 
     def close(self):
         self.connection.close()
+
+    def setting(self, name: str) -> str | None:
+        row = self.connection.execute(
+            "SELECT value FROM ledger_settings WHERE name = ?", (name,)
+        ).fetchone()
+        return None if row is None else row["value"]
+
+    def set_setting(self, name: str, value: str) -> None:
+        with self.connection:
+            self.connection.execute(
+                """
+                INSERT INTO ledger_settings(name, value) VALUES (?, ?)
+                ON CONFLICT(name) DO UPDATE SET value = excluded.value
+                """,
+                (name, value),
+            )
 
     def save_pairs(self, records) -> int:
         inserted = 0
@@ -154,10 +192,18 @@ class ReleaseLedger:
         biases,
         evidence_ids,
         evidence_digest,
+        strategy="",
+        lane_evidence=None,
     ) -> ReleaseCertificate:
         lanes = tuple(lanes)
         biases = dict(biases)
         evidence_ids = tuple(evidence_ids)
+        lane_evidence = {
+            lane_id: tuple((pair_id, difference, int(revision))
+                           for pair_id, difference, revision in rows)
+            for lane_id, rows in (lane_evidence or {}).items()
+        }
+        strategy = str(strategy)
         if not lanes or set(lanes) != set(biases):
             raise ValueError("certificate scope and biases must match")
         issued_at = utc_now()
@@ -170,6 +216,9 @@ class ReleaseLedger:
                     or existing.lanes != lanes
                     or existing.biases != biases
                     or existing.evidence_ids != evidence_ids
+                    or existing.strategy != strategy
+                    or existing.evidence_digest != evidence_digest
+                    or existing.lane_evidence != lane_evidence
                 ):
                     raise LedgerConflict("certificate identity collision")
                 return existing
@@ -177,8 +226,9 @@ class ReleaseLedger:
                 """
                 INSERT INTO release_certificates(
                     certificate_id, kind, rule_version, lanes_json, biases_json,
-                    evidence_json, evidence_digest, status, issued_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)
+                    evidence_json, evidence_digest, status, issued_at,
+                    strategy, lane_evidence_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
                 """,
                 (
                     certificate_id,
@@ -189,6 +239,8 @@ class ReleaseLedger:
                     json.dumps(list(evidence_ids), separators=(",", ":")),
                     evidence_digest,
                     issued_at,
+                    strategy,
+                    encode_lane_evidence(lane_evidence),
                 ),
             )
         return self.get(certificate_id)
@@ -200,6 +252,11 @@ class ReleaseLedger:
         ).fetchone()
         if row is None:
             return None
+        lane_evidence = {
+            lane_id: tuple((pair_id, difference, int(revision))
+                           for pair_id, difference, revision in rows)
+            for lane_id, rows in json.loads(row["lane_evidence_json"]).items()
+        }
         return ReleaseCertificate(
             certificate_id=row["certificate_id"],
             kind=row["kind"],
@@ -210,6 +267,8 @@ class ReleaseLedger:
             evidence_digest=row["evidence_digest"],
             status=row["status"],
             issued_at=row["issued_at"],
+            strategy=row["strategy"],
+            lane_evidence=lane_evidence,
         )
 
     def certificates(self) -> tuple[ReleaseCertificate, ...]:

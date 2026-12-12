@@ -11,6 +11,8 @@ ROUTES = (
     ("POST", "/v1/configure"),
     ("POST", "/v1/pairs"),
     ("GET", "/v1/report"),
+    ("POST", "/v1/release/prepare"),
+    ("POST", "/v1/release"),
     ("POST", "/v1/release/complete"),
     ("POST", "/v1/claims"),
     ("GET", "/v1/certificates/{id}"),
@@ -53,7 +55,10 @@ def handler_for(workbench):
                     })
                 if path == "/v1/config":
                     with workbench.lock:
-                        return self.send_json(200, {"history": workbench.config_history()})
+                        return self.send_json(200, {
+                            "strategy": workbench.strategy,
+                            "history": workbench.config_history(),
+                        })
                 if path == "/v1/report":
                     with workbench.lock:
                         return self.send_json(200, workbench.report())
@@ -84,6 +89,12 @@ def handler_for(workbench):
                 elif path == "/v1/pairs":
                     with workbench.lock:
                         result = workbench.ingest(data["pairs"])
+                elif path == "/v1/release/prepare":
+                    with workbench.lock:
+                        result = workbench.prepare_release()
+                elif path == "/v1/release":
+                    with workbench.lock:
+                        result = workbench.release()
                 elif path == "/v1/release/complete":
                     with workbench.lock:
                         result = workbench.release_complete()

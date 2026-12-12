@@ -47,6 +47,10 @@ def estimate_lanes(
             ready=ready,
             evidence_ids=tuple(item.pair_id for item in lane_records),
             rule_version=rule_version,
+            evidence=tuple(
+                (item.pair_id, format(item.difference, "f"), item.revision)
+                for item in lane_records
+            ),
         ))
     return BiasReport(
         rule_version=rule_version,

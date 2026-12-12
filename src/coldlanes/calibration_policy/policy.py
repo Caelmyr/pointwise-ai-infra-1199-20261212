@@ -42,6 +42,7 @@ def assess_shipment(
             pair_count=estimate.pair_count,
             bias=format(estimate.bias, "f"),
             evidence_ids=estimate.evidence_ids,
+            evidence=estimate.evidence,
         ))
     waiting.extend(sorted(set(by_lane) - set(expected)))
     waiting = sorted(waiting)

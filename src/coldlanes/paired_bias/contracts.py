@@ -12,6 +12,9 @@ class LaneEstimate:
     ready: bool
     evidence_ids: tuple[str, ...]
     rule_version: int
+    # (pair_id, difference_text, revision) for every valid observation that
+    # contributed to this estimate.  Certificates bind this exact snapshot.
+    evidence: tuple[tuple[str, str, int], ...] = ()
 
     def payload(self) -> dict:
         return {
