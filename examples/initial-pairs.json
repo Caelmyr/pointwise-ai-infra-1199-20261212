@@ -1,0 +1,8 @@
+[
+  {"pair_id":"l1-a","lane_id":"lane-1","reference_c":"5","logger_c":"3","revision":1,"rule_version":3,"condition":"transit","valid":true},
+  {"pair_id":"l1-b","lane_id":"lane-1","reference_c":"8","logger_c":"6","revision":1,"rule_version":3,"condition":"transit","valid":true},
+  {"pair_id":"l1-c","lane_id":"lane-1","reference_c":"2","logger_c":"0","revision":1,"rule_version":3,"condition":"transit","valid":true},
+  {"pair_id":"l2-a","lane_id":"lane-2","reference_c":"4","logger_c":"4","revision":1,"rule_version":3,"condition":"transit","valid":true},
+  {"pair_id":"masked","lane_id":"lane-2","reference_c":"9","logger_c":"-9","revision":1,"rule_version":3,"condition":"transit","valid":false}
+]
+

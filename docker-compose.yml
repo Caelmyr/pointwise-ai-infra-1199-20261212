@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-24363}:24363"
+    environment:
+      PYTHONPATH: /app/src
+    volumes:
+      - coldlanes-data:/app/data
+
+volumes:
+  coldlanes-data:
+

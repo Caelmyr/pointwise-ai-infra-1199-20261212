@@ -1,0 +1,6 @@
+{
+  "rule_version": 3,
+  "min_pairs": 2,
+  "lanes": ["lane-1", "lane-2"]
+}
+
